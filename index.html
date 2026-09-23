@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>티스토리 위젯 스튜디오</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><circle cx=%2232%22 cy=%2232%22 r=%2228%22 fill=%22%232e2e2e%22/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="rail">
+  <div class="rail-brand">
+    <span class="rail-dot"></span>
+    <span>티스토리 위젯 스튜디오</span>
+  </div>
+
+  <nav class="rail-tabs" id="tab-nav">
+    <button class="rail-tab is-active" data-tab="tp" type="button">
+      <span class="rail-tab-num">01</span>
+      <span>TRPG 성향표</span>
+    </button>
+    <button class="rail-tab" data-tab="pf" type="button">
+      <span class="rail-tab-num">02</span>
+      <span>프로필 카드</span>
+    </button>
+    <button class="rail-tab" data-tab="cg" type="button">
+      <span class="rail-tab-num">03</span>
+      <span>캐릭터 갤러리</span>
+    </button>
+  </nav>
+
+  <div class="rail-block">
+    <label class="rail-label" for="accent-input">포인트 색</label>
+    <div class="accent-row">
+      <input type="color" id="accent-input" value="#5a5a5a">
+      <input type="text" id="accent-hex" value="#5a5a5a" maxlength="7" spellcheck="false">
+    </div>
+    <p class="rail-hint">세 위젯 모두 같은 포인트 색을 씁니다.</p>
+  </div>
+
+  <div class="rail-block rail-actions">
+    <button class="rail-btn" id="btn-reset" type="button">초기화</button>
+    <button class="rail-btn" id="btn-export" type="button">JSON 내보내기</button>
+    <button class="rail-btn" id="btn-import" type="button">JSON 불러오기</button>
+    <input type="file" id="file-import" accept="application/json" hidden>
+  </div>
+
+  <p class="rail-foot">내용은 이 브라우저에 자동 저장됩니다.<br>다른 기기로 옮기려면 JSON으로 내보내세요.</p>
+</div>
+
+<main class="stage">
+
+  <section class="pane form-pane" id="form-pane">
+    <!-- 탭별 폼이 여기 채워집니다 -->
+  </section>
+
+  <section class="pane preview-pane">
+    <div class="pane-head">
+      <h2>미리보기</h2>
+      <button class="ghost-btn" id="btn-open-preview" type="button">새 창에서 열기 ↗</button>
+    </div>
+    <div class="preview-frame-wrap">
+      <iframe id="preview-frame" title="미리보기" sandbox=""></iframe>
+    </div>
+
+    <div class="pane-head code-head">
+      <h2>코드</h2>
+      <button class="solid-btn" id="btn-copy" type="button">코드 복사</button>
+    </div>
+    <p class="code-hint">티스토리 글쓰기를 <b>HTML 모드</b>로 바꾼 뒤 아래 코드를 통째로 붙여 넣으세요.</p>
+    <textarea id="code-box" spellcheck="false" readonly></textarea>
+  </section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
