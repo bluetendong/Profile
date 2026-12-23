@@ -127,7 +127,7 @@ function defaultCGState() {
 }
 
 function defaultState() {
-  return { tab: "tp", accent: "#5a5a5a", tp: defaultTPState(), pf: defaultPFState(), cg: defaultCGState(), gl: defaultGLState() };
+  return { tab: "tp", accent: "#5a5a5a", tp: defaultTPState(), pf: defaultPFState(), cg: defaultCGState(), gl: defaultGLState(), custom: "" };
 }
 
 /* ------------------------------------------------------------ 저장/불러오기 */
@@ -147,7 +147,8 @@ function loadState() {
       tp: Object.assign(d.tp, parsed.tp || {}),
       pf: Object.assign(d.pf, parsed.pf || {}),
       cg: Object.assign(d.cg, parsed.cg || {}),
-      gl: Object.assign(d.gl, parsed.gl || {})
+      gl: Object.assign(d.gl, parsed.gl || {}),
+      custom: typeof parsed.custom === "string" ? parsed.custom : ""
     };
   } catch (e) {
     return defaultState();
@@ -879,22 +880,34 @@ function scheduleUpdate() {
   updateTimer = setTimeout(updateOutput, 120);
 }
 
-function updateOutput() {
+function finalHtml() {
   var out = currentBuilder();
-  codeBox.value = out.html;
-  previewFrame.srcdoc = wrapPreviewDoc(out.html);
+  return out.html + (STATE.custom && STATE.custom.trim() ? "\n" + STATE.custom + "\n" : "");
+}
+function updateOutput() {
+  var html = finalHtml();
+  codeBox.value = html;
+  previewFrame.srcdoc = wrapPreviewDoc(html);
 }
 
 function rerenderTP() { scheduleUpdate(); renderForm(); }
 function rerenderPF() { scheduleUpdate(); renderForm(); }
 function rerenderCG() { scheduleUpdate(); renderForm(); }
 
+function renderCustomForm(root) {
+  var wrap = el("div", { class: "f-section" });
+  wrap.appendChild(el("div", { class: "f-section-head" }, el("div", { class: "f-title" }, el("span", { class: "f-no", text: "+" }), "내 코드 넣기")));
+  wrap.appendChild(el("div", { class: "f-desc", text: "직접 만든 HTML·CSS를 붙여 넣으면 만들어진 코드의 맨 아래에 함께 들어가요. 모든 탭에 공통으로 적용돼요." }));
+  wrap.appendChild(textArea(STATE.custom, "<style>\n  .my-class { color: red; }\n</style>", function (v) { STATE.custom = v; scheduleUpdate(); }));
+  root.appendChild(wrap);
+}
 function renderForm() {
   formPane.innerHTML = "";
   if (STATE.tab === "tp") renderTPForm(formPane);
   else if (STATE.tab === "pf") renderPFForm(formPane);
   else if (STATE.tab === "gl") renderGLForm(formPane);
   else renderCGForm(formPane);
+  renderCustomForm(formPane);
   updateOutput();
 }
 
@@ -945,14 +958,16 @@ function init() {
     scheduleUpdate();
   });
 
-  document.getElementById("btn-reset").addEventListener("click", function () {
-    if (!confirm("이 화면의 모든 내용을 예시 상태로 되돌릴까요?")) return;
+  function resetAll() {
+    if (!confirm("이 화면의 모든 내용(내 코드 포함)을 예시 상태로 되돌릴까요?\n되돌리기 전에 JSON 내보내기로 백업해 두면 안전해요.")) return;
     var d = defaultState();
-    STATE.tp = d.tp; STATE.pf = d.pf; STATE.cg = d.cg; STATE.gl = d.gl; STATE.accent = d.accent;
+    STATE.tp = d.tp; STATE.pf = d.pf; STATE.cg = d.cg; STATE.gl = d.gl; STATE.accent = d.accent; STATE.custom = d.custom;
     document.getElementById("accent-input").value = STATE.accent;
     document.getElementById("accent-hex").value = STATE.accent;
     renderForm(); saveState(); showToast("초기화했습니다");
-  });
+  }
+  document.getElementById("btn-reset").addEventListener("click", resetAll);
+  document.getElementById("btn-reset-top").addEventListener("click", resetAll);
 
   document.getElementById("btn-export").addEventListener("click", function () {
     var blob = new Blob([JSON.stringify(STATE, null, 2)], { type: "application/json" });
@@ -980,6 +995,7 @@ function init() {
         STATE.pf = Object.assign(defaultPFState(), parsed.pf || {});
         STATE.cg = Object.assign(defaultCGState(), parsed.cg || {});
         STATE.gl = Object.assign(defaultGLState(), parsed.gl || {});
+        STATE.custom = typeof parsed.custom === "string" ? parsed.custom : "";
         document.getElementById("accent-input").value = STATE.accent;
         document.getElementById("accent-hex").value = STATE.accent;
         renderTabs(); renderForm(); saveState();
@@ -1004,8 +1020,7 @@ function init() {
   });
 
   document.getElementById("btn-open-preview").addEventListener("click", function () {
-    var out = currentBuilder();
-    var blob = new Blob([wrapPreviewDoc(out.html)], { type: "text/html" });
+    var blob = new Blob([wrapPreviewDoc(finalHtml())], { type: "text/html" });
     var url = URL.createObjectURL(blob);
     window.open(url, "_blank");
     setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
