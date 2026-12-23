@@ -868,7 +868,7 @@ function currentBuilder() {
   var ac = deriveAccent(STATE.accent);
   if (STATE.tab === "pf") return { html: buildPFHtml(STATE.pf, ac) };
   if (STATE.tab === "cg") return { html: buildCGHtml(STATE.cg, ac) };
-  if (STATE.tab === "gl") return { html: buildGLHtml(STATE.gl) };
+  if (STATE.tab === "gl") return { html: buildGLHtml(STATE.gl, ac) };
   return { html: buildTPHtml(STATE.tp, ac) };
 }
 
@@ -1016,115 +1016,185 @@ function init() {
 }
 
 /* ======================================================================
-   GL : 목표 달성치 (탭 04)
+   GL : 목표 달성치 (탭 04) — 연도 탭 + 목표마다 체크칸 N개
    ====================================================================== */
 
-var GL_MAX = 8;
-var GL_COLORS = ["#e0584f", "#3b7ddd", "#3fa463", "#e8952a", "#8e5bd6", "#e35d9c",
-                 "#2fa3a3", "#8a7a2c", "#d46a2b", "#4f63c9", "#b5485d", "#5b8f3a"];
-var GL_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 5.5"/></svg>';
-  var GL_DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">' +
-             '<filter id="gl-rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/>' +
-             '<feDisplacementMap in="SourceGraphic" scale="3.5"/></filter></svg>';
-  var GL_SCRIBBLE = '<svg class="gl-scribble" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true">' +
-                 '<path d="M3 9 C60 2,120 13,180 6 S270 9,297 4"/></svg>';
-  var GL_CSS = [
-    "@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap');",
-    ".gl-wrap{position:relative;overflow:hidden;max-width:760px;margin:0 auto;padding:0 22px 26px 60px;box-sizing:border-box;",
-    "color:#2b2a33;font-family:'Nanum Pen Script','Malgun Gothic',cursive;background-color:#fffdf6;",
-    "background-image:linear-gradient(90deg,transparent 0 46px,#f0a0a0 46px 48px,transparent 48px),",
-    "repeating-linear-gradient(transparent 0 31px,#bcd7ee 31px 32px);border:2px solid #3a3a3a;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.12);}",
-    ".gl-wrap *{box-sizing:border-box;}",
-    ".gl-wrap p,.gl-wrap h2{margin:0;padding:0;}",
-    ".gl-wrap .gl-head{margin:0 -22px 18px -60px;padding:18px 22px 16px 60px;color:#fff;",
-    "background:radial-gradient(circle at 15% 40%,rgba(255,255,255,.35),transparent 22%),",
-    "radial-gradient(circle at 60% 20%,rgba(255,255,255,.22),transparent 30%),",
-    "radial-gradient(circle at 85% 85%,rgba(255,255,255,.3),transparent 25%),#2b2b2e;}",
-    ".gl-wrap .gl-year{display:inline-block;font-size:30px;line-height:1.2;color:#ffe27a;border:2px dashed #ffe27a;",
-    "border-radius:42% 58% 50% 46%/55% 45% 55% 45%;padding:0 14px;transform:rotate(-3deg);}",
-    ".gl-wrap .gl-title{margin:10px 0 0;font-size:40px;font-weight:400;line-height:1.25;color:#fff;}",
-    ".gl-wrap .gl-scribble{display:block;width:100%;height:14px;margin-top:2px;overflow:visible;}",
-    ".gl-wrap .gl-scribble path{fill:none;stroke:#ffe27a;stroke-width:3;stroke-linecap:round;filter:url(#gl-rough);}",
-    ".gl-wrap .gl-meta{margin-bottom:14px;}",
-    ".gl-wrap .gl-sub{font-size:22px;line-height:32px;color:#3b3b44;}",
-    ".gl-wrap .gl-total{display:flex;align-items:center;gap:12px;margin-top:4px;font-size:19px;line-height:32px;}",
-    ".gl-wrap .gl-bar{flex:1;height:18px;border:2px solid #2b2a33;border-radius:9px 5px 10px 6px;background:#fff;overflow:hidden;filter:url(#gl-rough);}",
-    ".gl-wrap .gl-bar span{display:block;height:100%;background:repeating-linear-gradient(-45deg,#3fa463 0 5px,#7fd09a 5px 8px);}",
-    ".gl-wrap .gl-pct{white-space:nowrap;color:#3fa463;}",
-    ".gl-wrap .gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px 16px;}",
-    ".gl-wrap .gl-card{position:relative;padding:10px 14px 8px;}",
-    ".gl-wrap .gl-card::before{content:'';position:absolute;inset:0;border:2px solid var(--c);",
-    "border-radius:12px 9px 13px 10px/10px 13px 9px 12px;filter:url(#gl-rough);pointer-events:none;}",
-    ".gl-wrap .gl-mo{display:flex;align-items:baseline;gap:4px;margin-bottom:4px;color:var(--c);line-height:32px;}",
-    ".gl-wrap .gl-mo-num{display:inline-block;font-size:36px;transform:rotate(-5deg);}",
-    ".gl-wrap .gl-mo-unit{font-size:20px;}",
-    ".gl-wrap .gl-mo-count{margin-left:auto;font-size:17px;}",
-    ".gl-wrap .gl-list{list-style:none;margin:0;padding:0;}",
-    ".gl-wrap .gl-item{display:flex;align-items:flex-start;gap:8px;font-size:19px;line-height:32px;}",
-    ".gl-wrap .gl-box{position:relative;flex:0 0 18px;width:18px;height:18px;margin-top:7px;",
-    "border:2px solid var(--c);border-radius:3px 4px 3px 5px;filter:url(#gl-rough);}",
-    ".gl-wrap .gl-box svg{position:absolute;left:-5px;top:-7px;width:26px;height:26px;fill:none;",
-    "stroke:var(--c);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;}",
-    ".gl-wrap .gl-text{flex:1;min-width:0;word-break:keep-all;}",
-    ".gl-wrap .gl-item.is-done .gl-text{color:#8a8a93;background:linear-gradient(transparent 52%,color-mix(in srgb,var(--c) 35%,transparent) 52% 90%,transparent 90%);}",
-    ".gl-wrap .gl-none{font-size:17px;line-height:32px;color:#9a9aa3;}",
-    "@media (max-width:520px){",
-    ".gl-wrap{padding-left:34px;background-image:repeating-linear-gradient(transparent 0 31px,#bcd7ee 31px 32px);}",
-    ".gl-wrap .gl-head{margin-left:-34px;padding-left:34px;}",
-    ".gl-wrap .gl-title{font-size:30px;}",
-    "}"
-  ].join('');
+var GL_MAX = 8;        /* 월당 목표 최대 개수 */
+var GL_MAX_CELLS = 20; /* 목표당 체크칸 최대 개수 */
+var GL_MAX_YEARS = 10; /* 연도 탭 최대 개수 */
 
-function defaultGLState() {
+var GL_CSS = [
+  ".gl-wrap{max-width:760px;margin:0 auto;padding:24px;background:#fff;border:1px solid #e6e6e6;border-radius:12px;",
+  "color:#222;font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;line-height:1.5;text-align:left;}",
+  ".gl-wrap div{margin:0;padding:0;}",
+  ".gl-radio{position:absolute;opacity:0;pointer-events:none;width:0;height:0;}",
+  ".gl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;}",
+  ".gl-tabs label{padding:6px 14px;border:1.5px solid var(--gl-accent);border-radius:999px;font-size:13px;font-weight:700;color:var(--gl-accent);cursor:pointer;}",
+  ".gl-panel{display:none;}",
+  ".gl-wrap .gl-head{padding-bottom:14px;border-bottom:2px solid var(--gl-accent);}",
+  ".gl-wrap .gl-title{font-size:24px;font-weight:800;line-height:1.3;}",
+  ".gl-wrap .gl-sub{margin-top:4px;font-size:13px;color:#777;}",
+  ".gl-wrap .gl-total{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12px;color:#666;}",
+  ".gl-wrap .gl-bar{flex:1;height:6px;background:#eee;border-radius:3px;overflow:hidden;}",
+  ".gl-wrap .gl-bar span{display:block;height:100%;background:var(--gl-accent);}",
+  ".gl-wrap .gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px 20px;margin-top:18px;}",
+  ".gl-wrap .gl-card{padding-top:12px;border-top:1px solid #eee;}",
+  ".gl-wrap .gl-mo{display:flex;align-items:baseline;gap:6px;margin-bottom:10px;}",
+  ".gl-wrap .gl-mo-num{font-size:20px;font-weight:800;color:var(--gl-accent);}",
+  ".gl-wrap .gl-mo-unit{font-size:12px;color:#777;}",
+  ".gl-wrap .gl-mo-count{margin-left:auto;font-size:12px;color:#999;}",
+  ".gl-wrap .gl-item{margin-bottom:12px;}",
+  ".gl-wrap .gl-text{font-size:14px;margin-bottom:6px;word-break:keep-all;}",
+  ".gl-wrap .gl-item.is-done .gl-text{color:#aaa;text-decoration:line-through;}",
+  ".gl-wrap .gl-cells{display:flex;flex-wrap:wrap;gap:4px;}",
+  ".gl-wrap .gl-cell{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1.5px solid var(--gl-accent);border-radius:4px;font-size:11px;font-weight:700;line-height:1;color:#fff;}",
+  ".gl-wrap .gl-cell.on{background:var(--gl-accent);}",
+  ".gl-wrap .gl-none{font-size:13px;color:#bbb;}",
+  "@media (max-width:520px){.gl-wrap{padding:18px;}.gl-wrap .gl-title{font-size:20px;}}"
+].join('');
+
+function glEmptyMonths() {
   var m = [];
   for (var i = 0; i < 12; i++) m.push([]);
-  return { year: 2026, title: "나의 한 해 목표", sub: "한 칸씩 채워 가는 달성 기록", months: m };
+  return m;
+}
+
+function glNewYear(y) {
+  return { year: y, title: "나의 " + y + " 목표", sub: "한 칸씩 채워 가는 달성 기록", months: glEmptyMonths() };
+}
+
+function defaultGLState() {
+  return { active: 2026, years: [glNewYear(2026)] };
+}
+
+/* 예전 형식(연도 1개: 최상위 year/title/months)도 연도 목록으로 바꿔 읽음 */
+function glNormalize(s) {
+  if (!Array.isArray(s.years)) {
+    var y = parseInt(s.year, 10) || 2026;
+    s.years = [{
+      year: y,
+      title: s.title || "나의 한 해 목표",
+      sub: s.sub || "",
+      months: Array.isArray(s.months) ? s.months : glEmptyMonths()
+    }];
+    delete s.year; delete s.title; delete s.sub; delete s.months;
+    s.active = y;
+  }
+  if (!s.years.length) s.years.push(glNewYear(2026));
+  s.years.forEach(function (yr) {
+    if (!Array.isArray(yr.months)) yr.months = glEmptyMonths();
+    while (yr.months.length < 12) yr.months.push([]);
+  });
+  s.years.sort(function (a, b) { return a.year - b.year; });
+  if (!s.years.some(function (yr) { return yr.year === s.active; })) s.active = s.years[0].year;
+  return s;
+}
+
+function glActiveIndex(s) {
+  for (var i = 0; i < s.years.length; i++) if (s.years[i].year === s.active) return i;
+  return 0;
+}
+
+/* 칸 수 / 체크한 칸 수 (예전 저장 데이터 d:true/false 도 자동으로 맞춰 읽음) */
+function glCells(g) {
+  var n = Math.max(1, Math.min(GL_MAX_CELLS, parseInt(g.n, 10) || 1));
+  var c = g.c != null ? g.c : (g.d ? n : 0);
+  return { n: n, c: Math.max(0, Math.min(n, c)) };
 }
 
 function glValid(goals) {
-  return goals.filter(function (g) { return g.t.trim(); });
+  return goals.filter(function (g) { return (g.t || "").trim(); });
 }
 
-function glTotals(s) {
+function glTotals(yr) {
   var all = 0, done = 0;
-  s.months.forEach(function (goals) {
-    glValid(goals).forEach(function (x) { all++; if (x.d) done++; });
+  yr.months.forEach(function (goals) {
+    glValid(goals).forEach(function (g) {
+      var k = glCells(g); all += k.n; done += k.c;
+    });
   });
   return { all: all, done: done, pct: all ? Math.round(done / all * 100) : 0 };
 }
 
-function buildGLHtml(s) {
-  var t = glTotals(s);
-  var year = escText(s.year);
-  var title = escText((s.title || "").trim() || "나의 한 해 목표");
-  var sub = escText((s.sub || "").trim());
-  var cards = s.months.map(function (goals, mi) {
+function glYearPanelHtml(yr, i) {
+  var t = glTotals(yr);
+  var sub = escText((yr.sub || "").trim());
+  var cards = yr.months.map(function (goals, mi) {
     var items = glValid(goals);
-    var done = items.filter(function (x) { return x.d; }).length;
-    var lis = items.map(function (x) {
-      return '<div class="gl-item' + (x.d ? ' is-done' : '') + '"><span class="gl-box">' +
-        (x.d ? GL_CHECK : '') + '</span><span class="gl-text">' + escText(x.t.trim()) + '</span></div>';
+    var mAll = 0, mDone = 0;
+    var body = items.map(function (g) {
+      var k = glCells(g);
+      mAll += k.n; mDone += k.c;
+      var cells = '';
+      for (var c = 0; c < k.n; c++) {
+        cells += '<span class="gl-cell' + (c < k.c ? ' on' : '') + '">' + (c < k.c ? '✓' : '') + '</span>';
+      }
+      return '<div class="gl-item' + (k.c >= k.n ? ' is-done' : '') + '">' +
+        '<div class="gl-text">' + escText(g.t.trim()) + '</div>' +
+        '<div class="gl-cells">' + cells + '</div></div>';
     }).join('');
-    return '<div class="gl-card" style="--c:' + GL_COLORS[mi] + '">' +
+    return '<div class="gl-card">' +
       '<div class="gl-mo"><span class="gl-mo-num">' + (mi + 1) + '</span><span class="gl-mo-unit">월</span>' +
-      (items.length ? '<span class="gl-mo-count">' + done + '/' + items.length + '</span>' : '') + '</div>' +
-      (lis ? '<div class="gl-list">' + lis + '</div>' : '<div class="gl-none">— 빈 칸 —</div>') +
-      '</div>';
+      (items.length ? '<span class="gl-mo-count">' + mDone + ' / ' + mAll + '</span>' : '') + '</div>' +
+      (body || '<div class="gl-none">—</div>') + '</div>';
   }).join('');
-  return '<style>' + GL_CSS + '</style>\n' +
-    '<div class="gl-wrap">' + GL_DEFS +
-    '<div class="gl-head"><span class="gl-year">' + year + '</span>' +
-    '<div class="gl-title">' + title + '</div>' + GL_SCRIBBLE + '</div>' +
-    '<div class="gl-meta">' + (sub ? '<div class="gl-sub">' + sub + '</div>' : '') +
+  return '<div class="gl-panel gl-p' + i + '">' +
+    '<div class="gl-head">' +
+    '<div class="gl-title">' + escText((yr.title || "").trim() || "나의 " + yr.year + " 목표") + '</div>' +
+    (sub ? '<div class="gl-sub">' + sub + '</div>' : '') +
     '<div class="gl-total"><div class="gl-bar"><span style="width:' + t.pct + '%"></span></div>' +
-    '<span class="gl-pct">' + t.done + ' / ' + t.all + ' 달성 · ' + t.pct + '%</span></div></div>' +
-    '<div class="gl-grid">' + cards + '</div></div>\n';
+    '<span>' + t.done + ' / ' + t.all + ' 칸 · ' + t.pct + '%</span></div></div>' +
+    '<div class="gl-grid">' + cards + '</div></div>';
+}
+
+function buildGLHtml(s, ac) {
+  glNormalize(s);
+  var act = glActiveIndex(s);
+  var css = GL_CSS + s.years.map(function (_, i) {
+    return "#gl-y" + i + ":checked ~ .gl-tabs label[for=gl-y" + i + "]{background:var(--gl-accent);color:#fff;}" +
+      "#gl-y" + i + ":checked ~ .gl-panels .gl-p" + i + "{display:block;}";
+  }).join('');
+  var radios = s.years.map(function (_, i) {
+    return '<input type="radio" name="gl-y" id="gl-y' + i + '" class="gl-radio"' + (i === act ? ' checked' : '') + '>';
+  }).join('');
+  var labels = s.years.map(function (yr, i) {
+    return '<label for="gl-y' + i + '">' + escText(yr.year) + '</label>';
+  }).join('');
+  var panels = s.years.map(function (yr, i) { return glYearPanelHtml(yr, i); }).join('');
+  return '<style>' + css + '</style>\n' +
+    '<div class="gl-wrap" style="--gl-accent:' + ac.main + '">' +
+    radios + '<div class="gl-tabs">' + labels + '</div>' +
+    '<div class="gl-panels">' + panels + '</div></div>\n';
 }
 
 function rerenderGL() { scheduleUpdate(); renderForm(); }
 
+/* 칸 버튼: 누르면 그 칸까지 체크, 이미 체크된 마지막 칸을 누르면 한 칸 해제 */
+function glCellsEditor(g) {
+  var wrap = el("div", { class: "gl-cells" });
+  var k = glCells(g);
+  var make = function (idx) {
+    return function () {
+      var cur = glCells(g).c;
+      g.c = (cur === idx + 1) ? idx : idx + 1;
+      rerenderGL();
+    };
+  };
+  for (var i = 0; i < k.n; i++) {
+    wrap.appendChild(el("button", {
+      type: "button",
+      class: "gl-cell" + (i < k.c ? " on" : ""),
+      title: (i + 1) + "번째 칸",
+      text: i < k.c ? "✓" : "",
+      onclick: make(i)
+    }));
+  }
+  return wrap;
+}
+
 function renderGLForm(root) {
-  var s = STATE.gl;
+  var s = glNormalize(STATE.gl);
+  var yr = s.years[glActiveIndex(s)];
   var n = 0;
   function sec(title, desc) {
     n++;
@@ -1137,44 +1207,91 @@ function renderGLForm(root) {
     return wrap;
   }
 
-  var s1 = sec("제목");
-  var row = el("div", { class: "f-row2" });
-  row.appendChild(fieldWrap("연도", textInput(s.year, "2026", function (v) {
-    var y = parseInt(v, 10);
-    if (y > 1900 && y < 3000) { s.year = y; scheduleUpdate(); }
-  }, "number")));
-  row.appendChild(fieldWrap("제목", textInput(s.title, "나의 한 해 목표", function (v) { s.title = v; scheduleUpdate(); })));
-  s1.appendChild(row);
-  s1.appendChild(fieldWrap("부제", textInput(s.sub, "한 칸씩 채워 가는 달성 기록", function (v) { s.sub = v; scheduleUpdate(); })));
+  /* 01 년도 탭 */
+  var s1 = sec("년도 탭", "년도마다 탭이 생겨요. 탭을 눌러 편집할 년도를 고르세요.");
+  var bar = el("div", { class: "gl-yearbar" });
+  s.years.forEach(function (y) {
+    bar.appendChild(el("button", {
+      type: "button",
+      class: "gl-ytab" + (y === yr ? " on" : ""),
+      text: String(y.year),
+      onclick: function () { s.active = y.year; rerenderGL(); }
+    }));
+  });
+  if (s.years.length < GL_MAX_YEARS) {
+    bar.appendChild(el("button", {
+      type: "button",
+      class: "gl-ytab gl-ytab-add",
+      text: "+ 년도 추가",
+      onclick: function () {
+        var next = s.years[s.years.length - 1].year + 1;
+        s.years.push(glNewYear(next));
+        s.active = next;
+        rerenderGL();
+      }
+    }));
+  }
+  s1.appendChild(bar);
 
-  var s2 = sec("월별 목표", "월마다 목표를 여러 개 적을 수 있어요 (월당 최대 " + GL_MAX + "개). 달성한 목표는 체크하세요.");
+  var row = el("div", { class: "f-row2" });
+  row.appendChild(fieldWrap("연도", textInput(yr.year, "2026", function (v) {
+    var y = parseInt(v, 10);
+    var dup = s.years.some(function (o) { return o !== yr && o.year === y; });
+    if (y > 1900 && y < 3000 && !dup) { yr.year = y; s.active = y; scheduleUpdate(); }
+  }, "number")));
+  row.appendChild(fieldWrap("제목", textInput(yr.title, "나의 " + yr.year + " 목표", function (v) { yr.title = v; scheduleUpdate(); })));
+  s1.appendChild(row);
+  s1.appendChild(fieldWrap("부제", textInput(yr.sub, "한 칸씩 채워 가는 달성 기록", function (v) { yr.sub = v; scheduleUpdate(); })));
+  if (s.years.length > 1) {
+    s1.appendChild(el("button", {
+      type: "button",
+      class: "gl-del-year",
+      text: yr.year + "년 탭 삭제",
+      onclick: function () {
+        s.years.splice(s.years.indexOf(yr), 1);
+        s.active = s.years[0].year;
+        rerenderGL();
+      }
+    }));
+  }
+
+  /* 02 월별 목표 */
+  var s2 = sec("월별 목표",
+    "목표마다 체크칸 수를 정하세요. 예) 책 5권 읽기 → 칸 5개, 칸을 누르면 그만큼 체크돼요. (월당 최대 " + GL_MAX + "개)");
   var grid = el("div", { class: "gl-months" });
-  s.months.forEach(function (goals, mi) {
+  yr.months.forEach(function (goals, mi) {
     var items = glValid(goals);
-    var done = items.filter(function (x) { return x.d; }).length;
+    var mAll = 0, mDone = 0;
+    items.forEach(function (g) { var k = glCells(g); mAll += k.n; mDone += k.c; });
     var card = el("div", { class: "gl-mcard" });
     card.appendChild(el("div", { class: "gl-mcard-head" },
-      el("span", { style: "color:" + GL_COLORS[mi], text: (mi + 1) + "월" }),
-      el("span", { text: items.length ? done + " / " + items.length + " 달성" : "" })));
+      el("span", { text: (mi + 1) + "월" }),
+      el("span", { text: items.length ? mDone + " / " + mAll + " 칸" : "" })));
     if (!goals.length) card.appendChild(el("p", { class: "gl-empty-note", text: "아직 목표가 없어요" }));
-    goals.forEach(function (g, k) {
+    goals.forEach(function (g, j) {
+      var k = glCells(g);
       var r = el("div", { class: "gl-row" });
-      r.appendChild(textInput(g.t, "목표", function (v) { g.t = v; scheduleUpdate(); }));
-      var cb = el("input", { type: "checkbox" });
-      cb.checked = !!g.d;
-      cb.addEventListener("change", function () { g.d = cb.checked; rerenderGL(); });
-      r.appendChild(el("label", null, cb, " 달성"));
-      r.appendChild(iconBtn("✕", "삭제", function () { goals.splice(k, 1); rerenderGL(); }, true));
+      r.appendChild(textInput(g.t, "목표 (예: 책 5권 읽기)", function (v) { g.t = v; scheduleUpdate(); }));
+      var cnt = el("input", { type: "number", class: "gl-n", min: "1", max: String(GL_MAX_CELLS), value: String(k.n) });
+      cnt.addEventListener("change", function () {
+        var v = Math.max(1, Math.min(GL_MAX_CELLS, parseInt(cnt.value, 10) || 1));
+        g.n = v;
+        if (glCells(g).c > v) g.c = v;
+        rerenderGL();
+      });
+      r.appendChild(cnt);
+      r.appendChild(el("span", { class: "gl-unit", text: "칸" }));
+      r.appendChild(iconBtn("✕", "삭제", function () { goals.splice(j, 1); rerenderGL(); }, true));
       card.appendChild(r);
+      card.appendChild(glCellsEditor(g));
     });
     card.appendChild(addBtn("목표 추가", function () {
-      if (goals.length < GL_MAX) { goals.push({ t: "", d: false }); rerenderGL(); }
+      if (goals.length < GL_MAX) { goals.push({ t: "", n: 1, c: 0 }); rerenderGL(); }
     }));
     grid.appendChild(card);
   });
   s2.appendChild(grid);
 }
-
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();
