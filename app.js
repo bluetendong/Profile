@@ -127,7 +127,7 @@ function defaultCGState() {
 }
 
 function defaultState() {
-  return { tab: "tp", accent: "#5a5a5a", tp: defaultTPState(), pf: defaultPFState(), cg: defaultCGState() };
+  return { tab: "tp", accent: "#5a5a5a", tp: defaultTPState(), pf: defaultPFState(), cg: defaultCGState(), gl: defaultGLState() };
 }
 
 /* ------------------------------------------------------------ 저장/불러오기 */
@@ -146,7 +146,8 @@ function loadState() {
       accent: parsed.accent || d.accent,
       tp: Object.assign(d.tp, parsed.tp || {}),
       pf: Object.assign(d.pf, parsed.pf || {}),
-      cg: Object.assign(d.cg, parsed.cg || {})
+      cg: Object.assign(d.cg, parsed.cg || {}),
+      gl: Object.assign(d.gl, parsed.gl || {})
     };
   } catch (e) {
     return defaultState();
@@ -867,6 +868,7 @@ function currentBuilder() {
   var ac = deriveAccent(STATE.accent);
   if (STATE.tab === "pf") return { html: buildPFHtml(STATE.pf, ac) };
   if (STATE.tab === "cg") return { html: buildCGHtml(STATE.cg, ac) };
+  if (STATE.tab === "gl") return { html: buildGLHtml(STATE.gl) };
   return { html: buildTPHtml(STATE.tp, ac) };
 }
 
@@ -891,6 +893,7 @@ function renderForm() {
   formPane.innerHTML = "";
   if (STATE.tab === "tp") renderTPForm(formPane);
   else if (STATE.tab === "pf") renderPFForm(formPane);
+  else if (STATE.tab === "gl") renderGLForm(formPane);
   else renderCGForm(formPane);
   updateOutput();
 }
@@ -945,7 +948,7 @@ function init() {
   document.getElementById("btn-reset").addEventListener("click", function () {
     if (!confirm("이 화면의 모든 내용을 예시 상태로 되돌릴까요?")) return;
     var d = defaultState();
-    STATE.tp = d.tp; STATE.pf = d.pf; STATE.cg = d.cg; STATE.accent = d.accent;
+    STATE.tp = d.tp; STATE.pf = d.pf; STATE.cg = d.cg; STATE.gl = d.gl; STATE.accent = d.accent;
     document.getElementById("accent-input").value = STATE.accent;
     document.getElementById("accent-hex").value = STATE.accent;
     renderForm(); saveState(); showToast("초기화했습니다");
@@ -976,6 +979,7 @@ function init() {
         STATE.tp = Object.assign(defaultTPState(), parsed.tp || {});
         STATE.pf = Object.assign(defaultPFState(), parsed.pf || {});
         STATE.cg = Object.assign(defaultCGState(), parsed.cg || {});
+        STATE.gl = Object.assign(defaultGLState(), parsed.gl || {});
         document.getElementById("accent-input").value = STATE.accent;
         document.getElementById("accent-hex").value = STATE.accent;
         renderTabs(); renderForm(); saveState();
@@ -1010,6 +1014,167 @@ function init() {
   renderTabs();
   renderForm();
 }
+
+/* ======================================================================
+   GL : 목표 달성치 (탭 04)
+   ====================================================================== */
+
+var GL_MAX = 8;
+var GL_COLORS = ["#e0584f", "#3b7ddd", "#3fa463", "#e8952a", "#8e5bd6", "#e35d9c",
+                 "#2fa3a3", "#8a7a2c", "#d46a2b", "#4f63c9", "#b5485d", "#5b8f3a"];
+var GL_CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 5.5"/></svg>';
+  var GL_DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">' +
+             '<filter id="gl-rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/>' +
+             '<feDisplacementMap in="SourceGraphic" scale="3.5"/></filter></svg>';
+  var GL_SCRIBBLE = '<svg class="gl-scribble" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true">' +
+                 '<path d="M3 9 C60 2,120 13,180 6 S270 9,297 4"/></svg>';
+  var GL_CSS = [
+    "@import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap');",
+    ".gl-wrap{position:relative;overflow:hidden;max-width:760px;margin:0 auto;padding:0 22px 26px 60px;box-sizing:border-box;",
+    "color:#2b2a33;font-family:'Nanum Pen Script','Malgun Gothic',cursive;background-color:#fffdf6;",
+    "background-image:linear-gradient(90deg,transparent 0 46px,#f0a0a0 46px 48px,transparent 48px),",
+    "repeating-linear-gradient(transparent 0 31px,#bcd7ee 31px 32px);border:2px solid #3a3a3a;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.12);}",
+    ".gl-wrap *{box-sizing:border-box;}",
+    ".gl-wrap p,.gl-wrap h2{margin:0;padding:0;}",
+    ".gl-wrap .gl-head{margin:0 -22px 18px -60px;padding:18px 22px 16px 60px;color:#fff;",
+    "background:radial-gradient(circle at 15% 40%,rgba(255,255,255,.35),transparent 22%),",
+    "radial-gradient(circle at 60% 20%,rgba(255,255,255,.22),transparent 30%),",
+    "radial-gradient(circle at 85% 85%,rgba(255,255,255,.3),transparent 25%),#2b2b2e;}",
+    ".gl-wrap .gl-year{display:inline-block;font-size:30px;line-height:1.2;color:#ffe27a;border:2px dashed #ffe27a;",
+    "border-radius:42% 58% 50% 46%/55% 45% 55% 45%;padding:0 14px;transform:rotate(-3deg);}",
+    ".gl-wrap .gl-title{margin:10px 0 0;font-size:40px;font-weight:400;line-height:1.25;color:#fff;}",
+    ".gl-wrap .gl-scribble{display:block;width:100%;height:14px;margin-top:2px;overflow:visible;}",
+    ".gl-wrap .gl-scribble path{fill:none;stroke:#ffe27a;stroke-width:3;stroke-linecap:round;filter:url(#gl-rough);}",
+    ".gl-wrap .gl-meta{margin-bottom:14px;}",
+    ".gl-wrap .gl-sub{font-size:22px;line-height:32px;color:#3b3b44;}",
+    ".gl-wrap .gl-total{display:flex;align-items:center;gap:12px;margin-top:4px;font-size:19px;line-height:32px;}",
+    ".gl-wrap .gl-bar{flex:1;height:18px;border:2px solid #2b2a33;border-radius:9px 5px 10px 6px;background:#fff;overflow:hidden;filter:url(#gl-rough);}",
+    ".gl-wrap .gl-bar span{display:block;height:100%;background:repeating-linear-gradient(-45deg,#3fa463 0 5px,#7fd09a 5px 8px);}",
+    ".gl-wrap .gl-pct{white-space:nowrap;color:#3fa463;}",
+    ".gl-wrap .gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px 16px;}",
+    ".gl-wrap .gl-card{position:relative;padding:10px 14px 8px;}",
+    ".gl-wrap .gl-card::before{content:'';position:absolute;inset:0;border:2px solid var(--c);",
+    "border-radius:12px 9px 13px 10px/10px 13px 9px 12px;filter:url(#gl-rough);pointer-events:none;}",
+    ".gl-wrap .gl-mo{display:flex;align-items:baseline;gap:4px;margin-bottom:4px;color:var(--c);line-height:32px;}",
+    ".gl-wrap .gl-mo-num{display:inline-block;font-size:36px;transform:rotate(-5deg);}",
+    ".gl-wrap .gl-mo-unit{font-size:20px;}",
+    ".gl-wrap .gl-mo-count{margin-left:auto;font-size:17px;}",
+    ".gl-wrap .gl-list{list-style:none;margin:0;padding:0;}",
+    ".gl-wrap .gl-item{display:flex;align-items:flex-start;gap:8px;font-size:19px;line-height:32px;}",
+    ".gl-wrap .gl-box{position:relative;flex:0 0 18px;width:18px;height:18px;margin-top:7px;",
+    "border:2px solid var(--c);border-radius:3px 4px 3px 5px;filter:url(#gl-rough);}",
+    ".gl-wrap .gl-box svg{position:absolute;left:-5px;top:-7px;width:26px;height:26px;fill:none;",
+    "stroke:var(--c);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;}",
+    ".gl-wrap .gl-text{flex:1;min-width:0;word-break:keep-all;}",
+    ".gl-wrap .gl-item.is-done .gl-text{color:#8a8a93;background:linear-gradient(transparent 52%,color-mix(in srgb,var(--c) 35%,transparent) 52% 90%,transparent 90%);}",
+    ".gl-wrap .gl-none{font-size:17px;line-height:32px;color:#9a9aa3;}",
+    "@media (max-width:520px){",
+    ".gl-wrap{padding-left:34px;background-image:repeating-linear-gradient(transparent 0 31px,#bcd7ee 31px 32px);}",
+    ".gl-wrap .gl-head{margin-left:-34px;padding-left:34px;}",
+    ".gl-wrap .gl-title{font-size:30px;}",
+    "}"
+  ].join('');
+
+function defaultGLState() {
+  var m = [];
+  for (var i = 0; i < 12; i++) m.push([]);
+  return { year: 2026, title: "나의 한 해 목표", sub: "한 칸씩 채워 가는 달성 기록", months: m };
+}
+
+function glValid(goals) {
+  return goals.filter(function (g) { return g.t.trim(); });
+}
+
+function glTotals(s) {
+  var all = 0, done = 0;
+  s.months.forEach(function (goals) {
+    glValid(goals).forEach(function (x) { all++; if (x.d) done++; });
+  });
+  return { all: all, done: done, pct: all ? Math.round(done / all * 100) : 0 };
+}
+
+function buildGLHtml(s) {
+  var t = glTotals(s);
+  var year = escText(s.year);
+  var title = escText((s.title || "").trim() || "나의 한 해 목표");
+  var sub = escText((s.sub || "").trim());
+  var cards = s.months.map(function (goals, mi) {
+    var items = glValid(goals);
+    var done = items.filter(function (x) { return x.d; }).length;
+    var lis = items.map(function (x) {
+      return '<div class="gl-item' + (x.d ? ' is-done' : '') + '"><span class="gl-box">' +
+        (x.d ? GL_CHECK : '') + '</span><span class="gl-text">' + escText(x.t.trim()) + '</span></div>';
+    }).join('');
+    return '<div class="gl-card" style="--c:' + GL_COLORS[mi] + '">' +
+      '<div class="gl-mo"><span class="gl-mo-num">' + (mi + 1) + '</span><span class="gl-mo-unit">월</span>' +
+      (items.length ? '<span class="gl-mo-count">' + done + '/' + items.length + '</span>' : '') + '</div>' +
+      (lis ? '<div class="gl-list">' + lis + '</div>' : '<div class="gl-none">— 빈 칸 —</div>') +
+      '</div>';
+  }).join('');
+  return '<style>' + GL_CSS + '</style>\n' +
+    '<div class="gl-wrap">' + GL_DEFS +
+    '<div class="gl-head"><span class="gl-year">' + year + '</span>' +
+    '<div class="gl-title">' + title + '</div>' + GL_SCRIBBLE + '</div>' +
+    '<div class="gl-meta">' + (sub ? '<div class="gl-sub">' + sub + '</div>' : '') +
+    '<div class="gl-total"><div class="gl-bar"><span style="width:' + t.pct + '%"></span></div>' +
+    '<span class="gl-pct">' + t.done + ' / ' + t.all + ' 달성 · ' + t.pct + '%</span></div></div>' +
+    '<div class="gl-grid">' + cards + '</div></div>\n';
+}
+
+function rerenderGL() { scheduleUpdate(); renderForm(); }
+
+function renderGLForm(root) {
+  var s = STATE.gl;
+  var n = 0;
+  function sec(title, desc) {
+    n++;
+    var wrap = el("div", { class: "f-section" });
+    var head = el("div", { class: "f-section-head" });
+    head.appendChild(el("div", { class: "f-title" }, el("span", { class: "f-no", text: String(n).padStart(2, "0") }), title));
+    wrap.appendChild(head);
+    if (desc) wrap.appendChild(el("div", { class: "f-desc", text: desc }));
+    root.appendChild(wrap);
+    return wrap;
+  }
+
+  var s1 = sec("제목");
+  var row = el("div", { class: "f-row2" });
+  row.appendChild(fieldWrap("연도", textInput(s.year, "2026", function (v) {
+    var y = parseInt(v, 10);
+    if (y > 1900 && y < 3000) { s.year = y; scheduleUpdate(); }
+  }, "number")));
+  row.appendChild(fieldWrap("제목", textInput(s.title, "나의 한 해 목표", function (v) { s.title = v; scheduleUpdate(); })));
+  s1.appendChild(row);
+  s1.appendChild(fieldWrap("부제", textInput(s.sub, "한 칸씩 채워 가는 달성 기록", function (v) { s.sub = v; scheduleUpdate(); })));
+
+  var s2 = sec("월별 목표", "월마다 목표를 여러 개 적을 수 있어요 (월당 최대 " + GL_MAX + "개). 달성한 목표는 체크하세요.");
+  var grid = el("div", { class: "gl-months" });
+  s.months.forEach(function (goals, mi) {
+    var items = glValid(goals);
+    var done = items.filter(function (x) { return x.d; }).length;
+    var card = el("div", { class: "gl-mcard" });
+    card.appendChild(el("div", { class: "gl-mcard-head" },
+      el("span", { style: "color:" + GL_COLORS[mi], text: (mi + 1) + "월" }),
+      el("span", { text: items.length ? done + " / " + items.length + " 달성" : "" })));
+    if (!goals.length) card.appendChild(el("p", { class: "gl-empty-note", text: "아직 목표가 없어요" }));
+    goals.forEach(function (g, k) {
+      var r = el("div", { class: "gl-row" });
+      r.appendChild(textInput(g.t, "목표", function (v) { g.t = v; scheduleUpdate(); }));
+      var cb = el("input", { type: "checkbox" });
+      cb.checked = !!g.d;
+      cb.addEventListener("change", function () { g.d = cb.checked; rerenderGL(); });
+      r.appendChild(el("label", null, cb, " 달성"));
+      r.appendChild(iconBtn("✕", "삭제", function () { goals.splice(k, 1); rerenderGL(); }, true));
+      card.appendChild(r);
+    });
+    card.appendChild(addBtn("목표 추가", function () {
+      if (goals.length < GL_MAX) { goals.push({ t: "", d: false }); rerenderGL(); }
+    }));
+    grid.appendChild(card);
+  });
+  s2.appendChild(grid);
+}
+
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();
