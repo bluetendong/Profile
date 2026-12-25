@@ -89,7 +89,7 @@ function defaultTPState() {
     ],
     recordsFold: true,
     stash: [
-      { title: "시나리오 제목", tags: ["CoC 7판", "PL 2~4"], status: "GM 가능" }
+      { title: "시나리오 제목", tags: ["CoC 7판"], status: "GM 가능", players: "PL 2~4", time: "4~6시간", summary: "어떤 이야기인지 짧게 적어 주세요.", caution: "미리 알아야 할 소재나 주의할 점을 적어 주세요.", memo: "" }
     ],
     stashFold: true,
     rules: [
@@ -326,11 +326,16 @@ function tpCss(ac) {
     '.tp-rec-meta span{padding:0 10px;font-size:11px;line-height:1.7;background:#f1f1f1;border:1px solid #d3d3d3;border-radius:999px;}',
     '.tp-rec-meta .role{color:#fff;background:var(--tp-gloss),var(--tp-dark);border-color:var(--tp-accent-lo);}',
     '.tp-rec-memo{font-size:12px;color:#666;}',
-    '.tp-stash{padding:12px 0;display:flex;flex-direction:column;gap:8px;}',
-    '.tp-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 16px;background:linear-gradient(180deg,#fff,#efefef);border:1px solid #b5b5b5;border-radius:20px;box-shadow:0 2px 0 #d0d0d0;}',
-    '.tp-item b{flex:1 1 150px;min-width:0;font-size:13px;}',
-    '.tp-item span{padding:0 9px;font-size:11px;line-height:1.7;color:#666;background:#fff;border:1px solid #d0d0d0;border-radius:999px;}',
-    '.tp-item .st{padding:0 11px;color:#fff;background:var(--tp-gloss),var(--tp-dark);border-color:var(--tp-accent-lo);}',
+    '.tp-stash{padding:12px 0;display:flex;flex-direction:column;gap:12px;}',
+    '.tp-item{padding:12px 16px;background:#fff;border:1px solid #c4c4c4;border-radius:16px;box-shadow:0 2px 0 #dcdcdc;}',
+    '.tp-item-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}',
+    '.tp-item-head>b{flex:1 1 150px;min-width:0;font-size:14px;}',
+    '.tp-item-head>span{padding:0 9px;font-size:11px;line-height:1.7;color:#666;background:#fff;border:1px solid #d0d0d0;border-radius:999px;}',
+    '.tp-item-head>.st{padding:0 11px;color:#fff;background:var(--tp-gloss),var(--tp-dark);border-color:var(--tp-accent-lo);}',
+    '.tp-doc{margin-top:10px;border-top:var(--tp-dots);}',
+    '.tp-field{display:flex;align-items:flex-start;gap:12px;padding-top:8px;}',
+    '.tp-fk{flex:0 0 76px;font-size:11px;font-weight:bold;color:var(--tp-soft);line-height:1.9;}',
+    '.tp-fv{flex:1;min-width:0;font-size:12.5px;word-break:keep-all;overflow-wrap:anywhere;}',
     '.tp-note{margin:12px 0;padding:16px 20px;line-height:1.7;background:#f4f4f4;border:2px dashed #cfcfcf;border-radius:20px;}',
     '.tp-updated{margin-top:20px;text-align:right;font-size:11px;color:var(--tp-soft);}',
     '.tp-fold{padding:0;}',
@@ -348,6 +353,24 @@ function tpCss(ac) {
     '@media (max-width:640px){.tp-sec{padding:24px 16px 12px;} .tp-k{flex-basis:72px;} .tp-scale{flex-wrap:wrap;row-gap:4px;} .tp-l,.tp-r{flex:1 1 40%;order:1;text-align:left;} .tp-r{text-align:right;} .tp-track{flex:1 1 100%;order:2;} .tp-pref,.tp-sys,.tp-rule{flex-direction:column;gap:8px;} .tp-tag{flex-basis:auto;padding:3px 14px;} .tp-rec{flex-direction:column;gap:8px;} .tp-date{flex-basis:auto;padding:3px 14px;} .tp-fold>summary{padding:24px 16px 12px;} .tp-fold-body{margin:0 16px;}}',
     '</style>'
   ].join("\n");
+}
+
+/* 도토리 시나리오의 문서 항목 (두 성향표가 함께 씁니다) */
+var STASH_FIELDS = [["players", "플레이 인원"], ["time", "플레이 시간"], ["summary", "개요"], ["caution", "주의사항"], ["memo", "메모"]];
+
+/* 여러 줄 입력을 줄마다 div로 바꿈 (빈 줄도 유지) */
+function textLines(v) {
+  return String(v).replace(/\s+$/, "").split("\n").map(function (l) {
+    return '<div>' + (l.trim() ? escText(l) : '&nbsp;') + '</div>';
+  }).join('');
+}
+
+function stashFieldsHtml(it, prefix) {
+  var rows = STASH_FIELDS.filter(function (f) { return String(it[f[0]] || "").trim(); }).map(function (f) {
+    return '<div class="' + prefix + '-field"><span class="' + prefix + '-fk">' + f[1] + '</span>' +
+      '<div class="' + prefix + '-fv">' + textLines(it[f[0]]) + '</div></div>';
+  }).join('');
+  return rows ? '<div class="' + prefix + '-doc">' + rows + '</div>' : '';
 }
 
 function buildTPHtml(s, ac) {
@@ -434,9 +457,10 @@ function buildTPHtml(s, ac) {
 
   if (s.stash && s.stash.length) {
     var stashBody = '      <div class="tp-stash">' + s.stash.map(function (it) {
-      return '<div class="tp-item"><b>' + escText(it.title) + '</b>' +
+      return '<div class="tp-item"><div class="tp-item-head"><b>' + escText(it.title) + '</b>' +
         (it.tags || []).map(function (t) { return '<span>' + escText(t) + '</span>'; }).join('') +
-        '<span class="st">' + escText(it.status || '') + '</span></div>';
+        (it.status ? '<span class="st">' + escText(it.status) + '</span>' : '') + '</div>' +
+        stashFieldsHtml(it, 'tp') + '</div>';
     }).join('') + '</div>';
     if (s.stashFold) {
       o.push('  <details class="tp-sec tp-fold"' + (s.stashOpen ? ' open' : '') + '>');
@@ -473,6 +497,149 @@ function buildTPHtml(s, ac) {
   }
 
   if (s.updated) o.push('  <div class="tp-updated">✦ 최종 수정 ' + escText(s.updated) + '</div>');
+  o.push('</div>');
+  return o.join('\n') + '\n';
+}
+
+/* ======================================================================
+   TN : TRPG 성향표 (노트) — STATE.tp 내용을 그대로 씁니다
+   ====================================================================== */
+
+function tnCss(ac) {
+  return [
+    '<style>',
+    '.tn{--tn-accent:' + ac.main + ';--tn-mark:' + ac.hi + ';--tn-ink:#33302b;--tn-soft:#8a857c;--tn-rule:#e4ded2;',
+    'max-width:680px;margin:8px auto 28px;padding:32px 28px 24px 48px;position:relative;color:var(--tn-ink);background:#fdfcf8;border:1px solid #ddd6c8;border-radius:3px;font-size:13px;line-height:1.8;text-align:left;word-break:keep-all;overflow-wrap:anywhere;}',
+    '.tn,.tn *{box-sizing:border-box;}',
+    '.tn::before{content:"";position:absolute;top:0;bottom:0;left:30px;width:1px;background:#e3b4ac;}',
+    '.tn b{font-weight:bold;}',
+    '.tn-lead{font-size:18px;font-weight:bold;line-height:1.6;padding-bottom:12px;border-bottom:2px solid var(--tn-ink);}',
+    '.tn-sec{margin-top:30px;}',
+    '.tn-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-bottom:4px;font-size:14px;font-weight:bold;border-bottom:1px solid var(--tn-ink);}',
+    '.tn-h>span{font-size:11px;font-weight:normal;color:var(--tn-soft);}',
+    '.tn-row{display:flex;align-items:flex-start;gap:12px;padding:6px 0;border-bottom:1px solid var(--tn-rule);}',
+    '.tn-k{flex:0 0 88px;color:var(--tn-soft);font-size:12px;}',
+    '.tn-v{flex:1;min-width:0;}',
+    '.tn-l,.tn-r{flex:0 0 88px;font-size:12px;} .tn-l{text-align:right;}',
+    '.tn-track{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;height:23px;}',
+    '.tn-track i{display:block;width:10px;height:10px;border:1px solid #a49e93;border-radius:50%;}',
+    '.tn-track i.on{width:14px;height:14px;border-color:var(--tn-accent);background:var(--tn-accent);}',
+    '.tn-words{display:flex;flex-wrap:wrap;column-gap:16px;}',
+    '.tn-like .tn-words>span{background:linear-gradient(transparent 58%,var(--tn-mark) 58%);}',
+    '.tn-maybe .tn-words>span{color:#6b665d;}',
+    '.tn-no .tn-words>span{color:var(--tn-soft);text-decoration:line-through;}',
+    '.tn-words small{margin-left:3px;font-size:10px;color:var(--tn-soft);}',
+    '.tn-sub{font-size:12px;color:var(--tn-soft);}',
+    '.tn-fold>summary{display:flex;align-items:baseline;gap:10px;font-size:14px;font-weight:bold;padding-bottom:4px;border-bottom:1px solid var(--tn-ink);cursor:pointer;list-style:none;}',
+    '.tn-fold>summary::-webkit-details-marker{display:none;} .tn-fold>summary::marker{content:"";}',
+    '.tn-count{font-size:11px;font-weight:normal;color:var(--tn-soft);}',
+    '.tn-toggle{margin-left:auto;font-size:11px;font-weight:normal;color:var(--tn-soft);}',
+    '.tn-toggle::after{content:"펼치기 +";} .tn-fold[open] .tn-toggle::after{content:"접기 −";}',
+    '.tn-item{padding:14px 0;border-bottom:1px solid var(--tn-rule);}',
+    '.tn-title{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;}',
+    '.tn-title>b{font-size:14px;}',
+    '.tn-title>span{font-size:11px;color:var(--tn-soft);}',
+    '.tn-title>.tn-st{margin-left:auto;padding:0 6px;color:var(--tn-accent);border:1px solid var(--tn-accent);border-radius:2px;line-height:1.6;}',
+    '.tn-doc{margin-top:6px;}',
+    '.tn-field{display:flex;align-items:flex-start;gap:12px;padding:3px 0;}',
+    '.tn-fk{flex:0 0 76px;font-size:12px;color:var(--tn-soft);}',
+    '.tn-fv{flex:1;min-width:0;}',
+    '.tn-note{padding-top:8px;}',
+    '.tn-updated{margin-top:24px;text-align:right;font-size:11px;color:var(--tn-soft);}',
+    '@media (max-width:640px){.tn{padding:24px 16px 20px 32px;} .tn::before{left:18px;} .tn-k{flex-basis:68px;} .tn-l,.tn-r{flex-basis:68px;} .tn-field{flex-direction:column;gap:0;padding:5px 0;} .tn-fk{flex-basis:auto;} .tn-fv{width:100%;}}',
+    '</style>'
+  ].join('\n');
+}
+
+function buildTNHtml(s, ac) {
+  var o = [tnCss(ac), '<div class="tn">'];
+  function open(title, hint) {
+    o.push('  <div class="tn-sec">');
+    o.push('    <div class="tn-h">' + title + (hint ? '<span>' + hint + '</span>' : '') + '</div>');
+  }
+  function close() { o.push('  </div>'); }
+  function row(cls, key, value) {
+    o.push('    <div class="tn-row' + cls + '"><span class="tn-k">' + key + '</span><div class="tn-v">' + value + '</div></div>');
+  }
+  function fold(title, list, isOpen, body, folded) {
+    if (!folded) { open(title); o.push(body); close(); return; }
+    o.push('  <details class="tn-sec tn-fold"' + (isOpen ? ' open' : '') + '>');
+    o.push('    <summary>' + title + '<span class="tn-count">' + list.length + '건</span><span class="tn-toggle"></span></summary>');
+    o.push(body);
+    o.push('  </details>');
+  }
+  function spans(list) { return (list || []).map(function (t) { return '<span>' + escText(t) + '</span>'; }).join(' '); }
+
+  /* 노트 스타일에서는 소개 앞뒤의 장식 기호를 뺍니다 */
+  var lead = String(s.lead || "").replace(/^[\s✦✧]+|[\s✦✧]+$/g, "");
+  if (lead) o.push('  <div class="tn-lead">' + escText(lead) + '</div>');
+
+  if (s.info && s.info.length) {
+    open('기본 정보');
+    s.info.forEach(function (r) { row('', escText(r.k), escText(r.v)); });
+    close();
+  }
+
+  if (s.scales && s.scales.length) {
+    open('플레이 성향');
+    s.scales.forEach(function (r) {
+      var v = Math.max(1, Math.min(5, parseInt(r.v, 10) || 3));
+      var dots = [1, 2, 3, 4, 5].map(function (n) { return n === v ? '<i class="on"></i>' : '<i></i>'; }).join('');
+      o.push('    <div class="tn-row"><span class="tn-l">' + escText(r.l) + '</span><span class="tn-track">' + dots + '</span><span class="tn-r">' + escText(r.r) + '</span></div>');
+    });
+    close();
+  }
+
+  var prefs = [["like", "선호"], ["ok", "가능"], ["maybe", "조건부"], ["no", "NG"]].filter(function (d) { return (s.prefs[d[0]] || []).length; });
+  if (prefs.length) {
+    open('호불호');
+    prefs.forEach(function (d) { row(' tn-' + d[0], d[1], '<div class="tn-words">' + spans(s.prefs[d[0]]) + '</div>'); });
+    close();
+  }
+
+  if (s.books && s.books.length) {
+    open('보유책');
+    s.books.forEach(function (sys) {
+      row('', escText(sys.name), '<div class="tn-words">' + (sys.items || []).map(function (b) {
+        return '<span>' + escText(b.t) + '<small>' + escText(b.f || '실물') + '</small></span>';
+      }).join(' ') + '</div>');
+    });
+    close();
+  }
+
+  if (s.records && s.records.length) {
+    var recs = s.records.map(function (r) {
+      var sub = [r.role || 'PL'].concat(r.metas || []).map(escText).join(' / ');
+      return '    <div class="tn-row"><span class="tn-k">' + escText(r.date) + '</span><div class="tn-v"><b>' + escText(r.title) + '</b>' +
+        '<div class="tn-sub">' + sub + '</div>' + (r.memo && r.memo !== '-' ? '<div>' + escText(r.memo) + '</div>' : '') + '</div></div>';
+    }).join('\n');
+    fold('플레이 시나리오 기록', s.records, s.recordsOpen, recs, s.recordsFold);
+  }
+
+  if (s.stash && s.stash.length) {
+    var stash = s.stash.map(function (it) {
+      return '    <div class="tn-item"><div class="tn-title"><b>' + escText(it.title) + '</b>' + spans(it.tags) +
+        (it.status ? '<span class="tn-st">' + escText(it.status) + '</span>' : '') + '</div>' +
+        stashFieldsHtml(it, 'tn') + '</div>';
+    }).join('\n');
+    fold('도토리 시나리오 목록', s.stash, s.stashOpen, stash, s.stashFold);
+  }
+
+  if (s.rules && s.rules.length) {
+    open('공지');
+    s.rules.forEach(function (r) {
+      row('', escText(r.tag), (r.lines || []).map(function (l) { return '<div>' + escText(l) + '</div>'; }).join(''));
+    });
+    close();
+  }
+
+  if (s.note) {
+    open('하고 싶은 말');
+    o.push('    <div class="tn-note">' + textLines(s.note) + '</div>');
+    close();
+  }
+
+  if (s.updated) o.push('  <div class="tn-updated">최종 수정 ' + escText(s.updated) + '</div>');
   o.push('</div>');
   return o.join('\n') + '\n';
 }
@@ -622,6 +789,8 @@ function renderTPForm(root) {
     return wrap;
   }
 
+  root.appendChild(el("div", { class: "f-desc", text: "01 성향표와 02 노트 성향표는 같은 내용을 씁니다. 여기서 고치면 양쪽에 반영돼요." }));
+
   // 한 줄 소개
   var s1 = sec("한 줄 소개");
   s1.appendChild(fieldWrap(null, textInput(s.lead, "한 줄 소개", function (v) { s.lead = v; scheduleUpdate(); })));
@@ -724,7 +893,13 @@ function renderTPForm(root) {
   s6.appendChild(addBtn("기록 추가", function () { s.records.unshift({ date: "", title: "", role: "PL", metas: [], memo: "-" }); rerenderTP(); }));
 
   // 도토리 시나리오 목록
-  var s7 = sec("도토리 시나리오 목록", "아직 안 돌린 시나리오 목록입니다.");
+  var s7 = sec("도토리 시나리오 목록", "아직 안 돌린 시나리오를 정리합니다. 비워 둔 항목은 코드에 나오지 않아요.");
+  var peekRow = el("label", { class: "check-row" });
+  var peekChk = el("input", { type: "checkbox" });
+  peekChk.checked = previewOpen;
+  peekChk.addEventListener("change", function () { previewOpen = peekChk.checked; updateOutput(); });
+  peekRow.appendChild(peekChk); peekRow.appendChild(document.createTextNode("미리보기에서는 펼쳐 두기 (복사되는 코드는 접힌 상태)"));
+  s7.appendChild(peekRow);
   var foldRow2 = el("label", { class: "check-row" });
   var foldChk2 = el("input", { type: "checkbox" });
   foldChk2.checked = !!s.stashFold;
@@ -739,6 +914,13 @@ function renderTPForm(root) {
       it.tags = v.split(",").map(function (x) { return x.trim(); }).filter(Boolean); scheduleUpdate();
     })));
     card.appendChild(fieldWrap("상태", textInput(it.status, "KP 가능", function (v) { it.status = v; scheduleUpdate(); })));
+    var two = el("div", { class: "f-row2" });
+    two.appendChild(fieldWrap("플레이 인원", textInput(it.players, "PL 2~4", function (v) { it.players = v; scheduleUpdate(); })));
+    two.appendChild(fieldWrap("플레이 시간", textInput(it.time, "4~6시간", function (v) { it.time = v; scheduleUpdate(); })));
+    card.appendChild(two);
+    card.appendChild(fieldWrap("개요", textArea(it.summary, "어떤 이야기인지", function (v) { it.summary = v; scheduleUpdate(); })));
+    card.appendChild(fieldWrap("주의사항", textArea(it.caution, "소재, 로스트 여부 등", function (v) { it.caution = v; scheduleUpdate(); })));
+    card.appendChild(fieldWrap("메모", textArea(it.memo, "준비물, 같이 가고 싶은 사람 등", function (v) { it.memo = v; scheduleUpdate(); })));
     s7.appendChild(card);
   });
   s7.appendChild(addBtn("시나리오 추가", function () { s.stash.push({ title: "", tags: [], status: "" }); rerenderTP(); }));
@@ -864,9 +1046,11 @@ function renderCGForm(root) {
    ====================================================================== */
 
 var formPane = null, previewFrame = null, codeBox = null;
+var previewOpen = false; /* 미리보기에서만 접힌 상자를 펼쳐 보기 */
 
 function currentBuilder() {
   var ac = deriveAccent(STATE.accent);
+  if (STATE.tab === "tn") return { html: buildTNHtml(STATE.tp, ac) };
   if (STATE.tab === "pf") return { html: buildPFHtml(STATE.pf, ac) };
   if (STATE.tab === "cg") return { html: buildCGHtml(STATE.cg, ac) };
   if (STATE.tab === "gl") return { html: buildGLHtml(STATE.gl, ac) };
@@ -887,7 +1071,7 @@ function finalHtml() {
 function updateOutput() {
   var html = finalHtml();
   codeBox.value = html;
-  previewFrame.srcdoc = wrapPreviewDoc(html);
+  previewFrame.srcdoc = wrapPreviewDoc(previewOpen ? html.replace(/<details /g, "<details open ") : html);
 }
 
 function rerenderTP() { scheduleUpdate(); renderForm(); }
@@ -903,7 +1087,7 @@ function renderCustomForm(root) {
 }
 function renderForm() {
   formPane.innerHTML = "";
-  if (STATE.tab === "tp") renderTPForm(formPane);
+  if (STATE.tab === "tp" || STATE.tab === "tn") renderTPForm(formPane);
   else if (STATE.tab === "pf") renderPFForm(formPane);
   else if (STATE.tab === "gl") renderGLForm(formPane);
   else renderCGForm(formPane);
@@ -1314,7 +1498,7 @@ else init();
 /* 코드 생성 함수를 노드/테스트 환경에서도 불러 쓸 수 있도록 노출합니다 */
 if (typeof window !== "undefined") {
   window.TWS = {
-    buildTPHtml: buildTPHtml, buildPFHtml: buildPFHtml, buildCGHtml: buildCGHtml,
+    buildTPHtml: buildTPHtml, buildTNHtml: buildTNHtml, buildPFHtml: buildPFHtml, buildCGHtml: buildCGHtml,
     deriveAccent: deriveAccent, defaultTPState: defaultTPState, defaultPFState: defaultPFState, defaultCGState: defaultCGState
   };
 }
